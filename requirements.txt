@@ -1,0 +1,8 @@
+fastapi==0.165.2
+uvicorn==0.56.0
+httpx==0.29.0
+python-dotenv==1.2.4
+python-multipart==0.0.34
+websockets==17.4
+claude-agent-sdk==0.2.190
+pytest==9.2.0

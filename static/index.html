@@ -1,0 +1,1612 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#F3F1EB">
+<title>Securado Cybersecurity Hotline · Intake assistant</title>
+<style>
+  /* ------------------------------------------------------------------
+     Theme — "Clean" (skillsui.app/skills/clean), warm off-white variant
+     ------------------------------------------------------------------ */
+  :root {
+    --bg: #F3F1EB;          /* page: warm off-white, not pure white */
+    --panel: #FAF9F5;       /* cards: a step lighter, still off-white */
+    --panel-2: #F1EFE9;     /* subtle fills: inputs, agent bubbles */
+    --line: #E8E6E1;
+    --line-2: #DDDAD3;
+    --text: #0F0E0C;
+    --muted: #6B6760;
+    --faint: #A8A49F;
+    --accent: #1A1A1A;
+    --accent-hover: #333333;
+    --listen: #2F7A4D;
+    --think: #B4741C;
+    --speak: #2F5F9E;
+    --rec: #B83A32;
+    --off: #A8A49F;
+    --radius: 12px;
+    --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.05), 0 1px 2px rgba(0, 0, 0, 0.04);
+    --shadow-hover: 0 6px 20px rgba(0, 0, 0, 0.08);
+    --shadow-modal: 0 8px 30px rgba(0, 0, 0, 0.08);
+    --font-head: "Geist", "Geist Sans", "Segoe UI Variable Display", "Segoe UI", "Noto Sans Arabic", Tahoma, sans-serif;
+    --font: "DM Sans", "Segoe UI Variable Text", "Segoe UI", "Noto Sans", "Noto Sans Arabic", Tahoma, sans-serif;
+    --mono: "Geist Mono", "Cascadia Mono", Consolas, "SF Mono", Menlo, monospace;
+    --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font);
+    font-size: 16px;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+  }
+  button, select { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .overline, .status-label, .field-label, .convo-head h2, .msg .who, .esc-row dt, .esc-kicker, .esc-raw summary {
+    font-size: 11px; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: var(--faint);
+  }
+
+  /* Status colour per state (body[data-status] is set by JS) */
+  body { --c: var(--off); --c-soft: rgba(168, 164, 159, 0.12); }
+  body[data-status="listening"]    { --c: var(--listen); --c-soft: rgba(47, 122, 77, 0.08); }
+  body[data-status="recording"]    { --c: var(--rec);    --c-soft: rgba(184, 58, 50, 0.08); }
+  body[data-status="thinking"]     { --c: var(--think);  --c-soft: rgba(180, 116, 28, 0.08); }
+  body[data-status="speaking"]     { --c: var(--speak);  --c-soft: rgba(47, 95, 158, 0.08); }
+  body[data-status="disconnected"] { --c: var(--faint);  --c-soft: rgba(168, 164, 159, 0.10); }
+
+  /* ------------------------------------------------------------------
+     Header
+     ------------------------------------------------------------------ */
+  .topbar {
+    display: flex; align-items: center; justify-content: space-between; gap: 16px;
+    padding: 14px 28px;
+    border-bottom: 1px solid var(--line);
+    background: rgba(243, 241, 235, 0.88);
+    backdrop-filter: blur(8px);
+  }
+  .brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
+  .brand-mark {
+    width: 38px; height: 38px; flex: none; border-radius: 10px;
+    display: grid; place-items: center;
+    background: var(--accent); color: #FAF9F5;
+  }
+  .brand-name { font-family: var(--font-head); font-weight: 600; font-size: 18px; letter-spacing: -0.02em; line-height: 1.2; }
+  .brand-sub { color: var(--muted); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .top-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
+  .conn {
+    display: inline-flex; align-items: center; gap: 8px;
+    font-size: 13px; color: var(--muted);
+    padding: 5px 12px; border: 1px solid var(--line); border-radius: 100px; background: var(--panel);
+  }
+  .conn::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--off); }
+  .conn[data-conn="open"]::before { background: var(--listen); }
+  .conn[data-conn="connecting"]::before { background: var(--think); animation: blink 1s infinite; }
+  .conn[data-conn="closed"]::before { background: var(--rec); }
+  .btn-link {
+    background: transparent; border: 1px solid var(--line-2); border-radius: 8px;
+    padding: 5px 12px; font-size: 13px; font-weight: 500; color: var(--text);
+    transition: all 0.18s ease;
+  }
+  .btn-link:hover { background: var(--panel-2); border-color: var(--faint); }
+  .btn-link:active { transform: scale(0.98); }
+  .latency {
+    font-family: var(--mono); font-size: 12px; color: var(--muted);
+    padding: 5px 12px; border: 1px solid var(--line); border-radius: 100px; background: var(--panel);
+    white-space: nowrap;
+  }
+  .latency b { color: var(--text); font-weight: 500; }
+  .latency .sep { color: var(--faint); margin: 0 6px; }
+
+  /* ------------------------------------------------------------------
+     Layout
+     ------------------------------------------------------------------ */
+  .app {
+    display: grid;
+    grid-template-columns: minmax(290px, 360px) minmax(0, 1fr);
+    gap: 20px;
+    padding: 24px 28px 28px;
+    height: calc(100vh - 67px);
+    height: calc(100dvh - 67px);
+  }
+  body.escalated .app {
+    grid-template-columns: minmax(280px, 330px) minmax(0, 1fr) minmax(340px, 440px);
+  }
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-card);
+    min-height: 0;
+  }
+  .controls { display: flex; flex-direction: column; gap: 16px; overflow-y: auto; min-height: 0; padding: 0 2px 2px 0; }
+  .controls > *, .convo { animation: fadeUp 0.55s var(--ease) both; }
+  .controls > :nth-child(2) { animation-delay: 0.08s; }
+  .controls > :nth-child(3) { animation-delay: 0.16s; }
+  .convo { animation-delay: 0.12s; }
+
+  /* ------------------------------------------------------------------
+     Status (the "do not talk over the agent" signal)
+     ------------------------------------------------------------------ */
+  .status-panel {
+    position: relative; overflow: hidden;
+    padding: 18px 20px 16px 22px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: linear-gradient(var(--c-soft), var(--c-soft)), var(--panel);
+    box-shadow: var(--shadow-card);
+    transition: background 0.25s ease;
+  }
+  .status-panel::before { /* state rail on the leading edge */
+    content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--c);
+    transition: background 0.25s ease;
+  }
+  .status-label { margin-bottom: 4px; }
+  .status-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  #status {
+    display: flex; align-items: center; gap: 12px;
+    font-family: var(--font-head);
+    font-size: clamp(28px, 3vw, 40px);
+    font-weight: 600; letter-spacing: -0.02em; text-transform: uppercase;
+    color: var(--c); line-height: 1.1;
+    transition: color 0.25s ease;
+  }
+  #status::before {
+    content: ""; flex: none; width: 12px; height: 12px; border-radius: 50%;
+    background: var(--c);
+    animation: pulse 1.8s ease-out infinite;
+  }
+  body[data-status="thinking"] #status::before { animation-duration: 0.9s; }
+  #status-hint { margin-top: 6px; color: var(--muted); font-size: 15px; min-height: 1.6em; }
+
+  /* Equaliser bars, visible while the agent speaks */
+  .viz { display: none; align-items: flex-end; gap: 4px; height: 28px; }
+  body[data-status="speaking"] .viz { display: flex; }
+  .viz span { width: 4px; height: 100%; border-radius: 2px; background: var(--speak); transform-origin: bottom; animation: eq 0.9s ease-in-out infinite; }
+  .viz span:nth-child(2) { animation-delay: -0.2s; }
+  .viz span:nth-child(3) { animation-delay: -0.45s; }
+  .viz span:nth-child(4) { animation-delay: -0.1s; }
+  .viz span:nth-child(5) { animation-delay: -0.6s; }
+
+  /* ------------------------------------------------------------------
+     Talk button
+     ------------------------------------------------------------------ */
+  .talk-wrap { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 24px 18px 18px; }
+  .talk {
+    width: min(184px, 52vw); aspect-ratio: 1; border-radius: 50%;
+    border: 1px solid var(--line-2);
+    background: var(--panel-2);
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+    font-family: var(--font-head); font-size: 17px; font-weight: 500; letter-spacing: -0.01em; color: var(--text);
+    touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+    -webkit-tap-highlight-color: transparent;
+    box-shadow: var(--shadow-card);
+    transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease, background 0.18s ease, color 0.18s ease;
+  }
+  .talk:hover { border-color: var(--faint); box-shadow: var(--shadow-hover); transform: translateY(-2px); }
+  .talk svg { width: 40px; height: 40px; color: var(--text); transition: color 0.18s ease; }
+  .talk.active {
+    transform: scale(0.97);
+    border-color: var(--rec);
+    background: var(--rec); color: #FAF9F5;
+    box-shadow: 0 0 0 8px rgba(184, 58, 50, 0.10);
+  }
+  .talk.active svg { color: #FAF9F5; }
+  .talk-hint { color: var(--muted); font-size: 13px; text-align: center; }
+  kbd {
+    font-family: var(--mono); font-size: 11px; padding: 2px 7px; border-radius: 6px;
+    border: 1px solid var(--line-2); border-bottom-width: 2px; background: var(--panel); color: var(--text);
+  }
+
+  /* Mic level meter with threshold tick */
+  .meter { width: 100%; margin-top: 4px; }
+  .meter-track { position: relative; height: 6px; border-radius: 100px; background: var(--panel-2); border: 1px solid var(--line); overflow: hidden; }
+  #mic-level { position: absolute; inset: 0 auto 0 0; width: 0%; background: var(--muted); transition: width 0.06s linear; }
+  #mic-level.hot { background: var(--listen); }
+  .meter-tick { position: absolute; top: -2px; bottom: -2px; width: 2px; background: var(--think); opacity: 0.85; }
+  .meter-cap { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--faint); margin-top: 6px; }
+  .meter-cap span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  /* ------------------------------------------------------------------
+     Settings block
+     ------------------------------------------------------------------ */
+  .settings { padding: 18px 20px; display: flex; flex-direction: column; gap: 18px; }
+  .seg { display: flex; padding: 3px; gap: 3px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel-2); }
+  .seg label { flex: 1; cursor: pointer; }
+  .seg input { position: absolute; opacity: 0; pointer-events: none; }
+  .seg span { display: block; text-align: center; padding: 7px 8px; border-radius: 6px; font-size: 14px; font-weight: 500; color: var(--muted); transition: all 0.18s ease; }
+  .seg label:hover span { color: var(--text); }
+  .seg input:checked + span { background: var(--panel); color: var(--text); box-shadow: var(--shadow-card); }
+  .seg input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .field-value { float: right; letter-spacing: 0; text-transform: none; color: var(--text); font-family: var(--mono); font-size: 12px; }
+  #silence-ms { width: 100%; accent-color: var(--accent); }
+  #device-field.disabled { opacity: 0.45; }
+  .field-label { display: block; margin-bottom: 8px; }
+  .switch-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .switch-text strong { display: block; font-family: var(--font-head); font-size: 15px; font-weight: 500; letter-spacing: -0.01em; }
+  .switch-text span { font-size: 13px; color: var(--muted); }
+  .switch { position: relative; width: 44px; height: 26px; flex: none; }
+  .switch input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; z-index: 1; }
+  .switch .track { position: absolute; inset: 0; border-radius: 100px; background: var(--line-2); transition: background 0.18s ease; }
+  .switch .track::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #FAF9F5; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12); transition: transform 0.18s ease; }
+  .switch input:checked + .track { background: var(--accent); }
+  .switch input:checked + .track::after { transform: translateX(18px); }
+  .switch input:focus-visible + .track { outline: 2px solid var(--accent); outline-offset: 2px; }
+  select {
+    width: 100%; padding: 9px 12px; border-radius: 8px;
+    background: var(--panel); border: 1px solid var(--line-2); font-size: 14px;
+    transition: border-color 0.18s ease;
+  }
+  select:hover { border-color: var(--faint); }
+  .row-btns { display: flex; gap: 10px; }
+  .btn {
+    flex: 1; padding: 10px 16px; border-radius: 8px; border: 1px solid var(--line-2);
+    background: transparent; font-weight: 500; font-size: 14px; color: var(--text);
+    transition: all 0.18s ease;
+  }
+  .btn:hover { background: var(--panel-2); border-color: var(--faint); }
+  .btn:active { transform: scale(0.98); }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #FAF9F5; }
+  .btn.primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
+  .btn:disabled { opacity: 0.5; cursor: default; }
+
+  /* ------------------------------------------------------------------
+     Transcript
+     ------------------------------------------------------------------ */
+  .convo { display: flex; flex-direction: column; min-height: 0; }
+  .convo-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 14px 22px; border-bottom: 1px solid var(--line);
+  }
+  .convo-head h2 { margin: 0; }
+  .legend { display: flex; gap: 16px; font-size: 13px; color: var(--muted); }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+  .legend .sw-agent { background: var(--panel-2); border: 1px solid var(--line-2); }
+  .legend .sw-caller { background: var(--accent); }
+  .scroller { flex: 1; overflow-y: auto; padding: 24px; scroll-behavior: smooth; min-height: 0; }
+  #transcript { display: flex; flex-direction: column; gap: 16px; }
+  #transcript:empty::before {
+    content: "The conversation will appear here. Hold the button (or Space) and describe the incident in Arabic or English.";
+    color: var(--faint); font-size: 15px; text-align: center; padding: 56px 24px; display: block; max-width: 440px; margin: 0 auto;
+  }
+  .msg { display: flex; flex-direction: column; max-width: 78%; animation: fadeUp 0.4s var(--ease) both; }
+  .msg.caller { align-self: flex-end; align-items: flex-end; }
+  .msg.agent { align-self: flex-start; align-items: flex-start; }
+  .msg .who { margin: 0 6px 5px; }
+  .msg .bubble {
+    padding: 12px 16px; border-radius: 12px;
+    font-size: 18px; line-height: 1.6;
+    white-space: pre-wrap; overflow-wrap: anywhere;
+    unicode-bidi: plaintext; text-align: start;
+  }
+  .msg.caller .bubble { background: var(--accent); color: #FAF9F5; border-bottom-right-radius: 4px; }
+  .msg.agent .bubble { background: var(--panel-2); border: 1px solid var(--line); border-bottom-left-radius: 4px; }
+  .typing { align-self: flex-start; display: inline-flex; gap: 6px; padding: 14px 18px; margin-top: 16px; border-radius: 12px; border-bottom-left-radius: 4px; background: var(--panel-2); border: 1px solid var(--line); }
+  .typing span { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); animation: dots 1.2s infinite ease-in-out; }
+  .typing span:nth-child(2) { animation-delay: 0.15s; }
+  .typing span:nth-child(3) { animation-delay: 0.3s; }
+
+  /* ------------------------------------------------------------------
+     Escalation card
+     ------------------------------------------------------------------ */
+  .esc-col { min-height: 0; overflow-y: auto; padding: 0 2px 2px; }
+  .esc {
+    position: relative; overflow: hidden;
+    border-radius: var(--radius);
+    border: 1px solid var(--line-2);
+    background: var(--panel);
+    box-shadow: var(--shadow-modal);
+  }
+  .esc::before { /* top rule marks the handover */
+    content: ""; position: absolute; left: 0; right: 0; top: 0; height: 3px; background: var(--rec);
+  }
+  .esc.reveal { animation: card-in 0.6s var(--ease) both; }
+  .esc-head { display: flex; align-items: flex-start; gap: 14px; padding: 22px 22px 18px; border-bottom: 1px solid var(--line); }
+  .esc-icon {
+    flex: none; width: 42px; height: 42px; border-radius: 10px; display: grid; place-items: center;
+    background: var(--accent); color: #FAF9F5;
+  }
+  .esc-titles { flex: 1; min-width: 0; }
+  .esc-title { margin: 2px 0 10px; font-family: var(--font-head); font-size: 20px; line-height: 1.25; font-weight: 600; letter-spacing: -0.02em; }
+  .esc-badge {
+    display: inline-flex; align-items: center; gap: 8px; max-width: 100%;
+    padding: 4px 12px; border-radius: 100px;
+    background: rgba(184, 58, 50, 0.07); border: 1px solid rgba(184, 58, 50, 0.25); color: var(--rec);
+    font-size: 13px; font-weight: 500;
+  }
+  .esc-badge::before { content: ""; flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--rec); }
+  .esc-badge span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; unicode-bidi: plaintext; }
+  .esc-fields { margin: 0; padding: 4px 22px 8px; }
+  .esc-row {
+    display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 12px; align-items: baseline;
+    padding: 12px 0; border-bottom: 1px solid var(--line);
+  }
+  .esc-row:last-child { border-bottom: 0; }
+  .esc.reveal .esc-row { animation: fadeUp 0.45s var(--ease) both; animation-delay: calc(0.25s + var(--i) * 0.08s); }
+  .esc-row dd { margin: 0; font-size: 16px; font-weight: 500; overflow-wrap: anywhere; unicode-bidi: plaintext; text-align: start; }
+  .esc-row dd.missing { color: var(--faint); font-weight: 400; }
+  .esc-row dd.phone { font-family: var(--mono); font-size: 19px; letter-spacing: 0.04em; }
+  .esc-row dd.long { font-weight: 400; font-size: 15px; line-height: 1.6; }
+  .esc-raw { margin: 4px 22px 16px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel-2); }
+  .esc-raw summary {
+    cursor: pointer; padding: 10px 14px;
+    display: flex; align-items: center; justify-content: space-between; list-style: none;
+  }
+  .esc-raw summary:hover { color: var(--muted); }
+  .esc-raw summary::-webkit-details-marker { display: none; }
+  .esc-raw summary::after { content: "+"; font-size: 16px; color: var(--muted); }
+  .esc-raw[open] summary::after { content: "\2212"; }
+  #escalation-json {
+    margin: 0; padding: 12px 14px; border-top: 1px solid var(--line);
+    font-family: var(--mono); font-size: 12px; line-height: 1.55; color: var(--text);
+    white-space: pre-wrap; overflow-wrap: anywhere; max-height: 280px; overflow: auto;
+  }
+  .esc-raw .copy-row { display: flex; justify-content: flex-end; padding: 0 14px 12px; }
+  .esc-foot {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 12px 22px 16px; font-size: 13px; color: var(--muted); border-top: 1px solid var(--line);
+  }
+  .esc-foot .ok { color: var(--listen); font-weight: 500; display: inline-flex; align-items: center; gap: 6px; }
+
+  /* ------------------------------------------------------------------
+     Error toast
+     ------------------------------------------------------------------ */
+  #error {
+    position: fixed; left: 20px; bottom: 20px; z-index: 50; max-width: min(520px, calc(100vw - 40px));
+    padding: 10px 14px 10px 14px; border-radius: 8px;
+    background: var(--panel); border: 1px solid rgba(184, 58, 50, 0.3); border-left: 3px solid var(--rec); color: var(--text);
+    font-size: 14px; box-shadow: var(--shadow-modal); cursor: pointer;
+    animation: fadeUp 0.2s ease-out;
+  }
+
+  /* ------------------------------------------------------------------
+     Animations
+     ------------------------------------------------------------------ */
+  @keyframes fadeUp { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+  @keyframes pulse { 0% { box-shadow: 0 0 0 0 var(--c); } 70% { box-shadow: 0 0 0 9px rgba(0, 0, 0, 0); } 100% { box-shadow: 0 0 0 0 rgba(0, 0, 0, 0); } }
+  @keyframes blink { 50% { opacity: 0.3; } }
+  @keyframes eq { 0%, 100% { transform: scaleY(0.25); } 50% { transform: scaleY(1); } }
+  @keyframes dots { 0%, 80%, 100% { opacity: 0.25; transform: translateY(0); } 40% { opacity: 1; transform: translateY(-3px); } }
+  @keyframes card-in { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition: none !important; }
+  }
+
+  /* ------------------------------------------------------------------
+     Responsive
+     ------------------------------------------------------------------ */
+  @media (max-width: 1180px) {
+    body.escalated .app { grid-template-columns: minmax(280px, 340px) minmax(0, 1fr); height: auto; }
+    body.escalated .convo { height: 62vh; }
+    body.escalated .esc-col { grid-column: 1 / -1; overflow: visible; }
+  }
+  @media (max-width: 760px) {
+    body { font-size: 15px; }
+    .topbar { padding: 10px 14px; flex-wrap: wrap; }
+    .brand-sub { white-space: normal; }
+    .app, body.escalated .app { grid-template-columns: 1fr; height: auto; padding: 12px; gap: 14px; }
+    .controls { overflow: visible; }
+    .convo, body.escalated .convo { height: 60vh; }
+    .msg { max-width: 90%; }
+    .msg .bubble { font-size: 16px; }
+    .esc-row { grid-template-columns: 1fr; gap: 2px; }
+    .latency { font-size: 11px; }
+  }
+</style>
+</head>
+<body data-status="idle">
+
+<header class="topbar">
+  <div class="brand">
+    <div class="brand-mark" aria-hidden="true">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5 4 5.5v6c0 5 3.4 8.7 8 10 4.6-1.3 8-5 8-10v-6l-8-3Z"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>
+    </div>
+    <div style="min-width:0">
+      <div class="brand-name">Securado</div>
+      <div class="brand-sub">Cybersecurity hotline · Intake assistant · <span class="ar" lang="ar" dir="rtl">العربية</span> / English</div>
+    </div>
+  </div>
+  <div class="top-right">
+    <div id="latency" class="latency" title="Last turn timings">Latency —</div>
+    <span id="conn" class="conn" data-conn="connecting">Connecting</span>
+    <button id="reconnect-btn" class="btn-link" type="button" hidden>Reconnect</button>
+  </div>
+</header>
+
+<main class="app">
+  <!-- Left column: status + controls -->
+  <section class="controls" aria-label="Call controls">
+    <div class="status-panel" aria-live="polite">
+      <div class="status-label">Status</div>
+      <div class="status-row">
+        <div id="status">idle</div>
+        <div class="viz" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div>
+      </div>
+      <div id="status-hint">Enable the microphone to begin</div>
+    </div>
+
+    <div class="panel talk-wrap">
+      <button id="talk-btn" class="talk" type="button" aria-label="Hold to talk">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3.5"/></svg>
+        <span id="talk-label">Hold to talk</span>
+      </button>
+      <div class="talk-hint">or hold <kbd>Space</kbd></div>
+      <div class="meter" title="Microphone level. The amber tick is the hands-free speech threshold.">
+        <div class="meter-track"><div id="mic-level"></div><div id="mic-threshold" class="meter-tick"></div></div>
+        <div class="meter-cap"><span>Mic level</span><span id="mic-name">No microphone</span></div>
+      </div>
+    </div>
+
+    <div class="panel settings">
+      <div class="switch-row">
+        <div class="switch-text">
+          <strong>Hands-free</strong>
+          <span>Sends automatically after a short pause</span>
+        </div>
+        <label class="switch" aria-label="Hands-free mode">
+          <input id="handsfree-toggle" type="checkbox">
+          <span class="track"></span>
+        </label>
+      </div>
+
+      <div>
+        <span class="field-label" id="input-source-label">Audio source</span>
+        <div class="seg" role="radiogroup" aria-labelledby="input-source-label">
+          <label><input type="radio" name="input-source" id="source-mic" value="mic" checked><span>Microphone</span></label>
+          <label><input type="radio" name="input-source" id="source-tab" value="tab"><span>Captured tab</span></label>
+        </div>
+      </div>
+
+      <div id="device-field">
+        <label class="field-label" for="input-device">Input device</label>
+        <select id="input-device"><option value="">Default microphone</option></select>
+      </div>
+
+      <div>
+        <label class="field-label" for="silence-ms">Silence cutoff <span id="silence-ms-value" class="field-value"></span></label>
+        <input id="silence-ms" type="range" min="150" max="1500" step="50">
+      </div>
+
+      <div class="row-btns">
+        <button id="mic-btn" class="btn" type="button">Enable microphone</button>
+        <button id="reset-btn" class="btn primary" type="button">New call</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Middle column: transcript -->
+  <section class="panel convo" aria-label="Transcript">
+    <div class="convo-head">
+      <h2>Live transcript</h2>
+      <div class="legend">
+        <span><i class="sw-agent"></i>Securado agent</span>
+        <span><i class="sw-caller"></i>Caller</span>
+      </div>
+    </div>
+    <div class="scroller" id="transcript-scroller">
+      <div id="transcript" aria-live="polite"></div>
+      <div id="typing" class="typing" hidden aria-label="Agent is thinking"><span></span><span></span><span></span></div>
+    </div>
+  </section>
+
+  <!-- Right column: escalation card (hidden until an escalate frame arrives) -->
+  <aside class="esc-col" aria-live="assertive">
+    <section id="escalation-card" class="esc" hidden>
+      <div class="esc-head">
+        <div class="esc-icon" aria-hidden="true">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5 4 5.5v6c0 5 3.4 8.7 8 10 4.6-1.3 8-5 8-10v-6l-8-3Z"/><path d="M12 8v4.5"/><path d="M12 16h.01"/></svg>
+        </div>
+        <div class="esc-titles">
+          <div class="esc-kicker">Escalation · Structured intake</div>
+          <h2 class="esc-title">Handover to Securado engineer</h2>
+          <div class="esc-badge" title="Escalation reason"><span id="escalation-reason">—</span></div>
+        </div>
+      </div>
+      <dl id="escalation-fields" class="esc-fields"></dl>
+      <details class="esc-raw">
+        <summary>Raw JSON payload</summary>
+        <pre id="escalation-json"></pre>
+        <div class="copy-row"><button id="escalation-copy" class="btn-link" type="button">Copy JSON</button></div>
+      </details>
+      <div class="esc-foot">
+        <span class="ok">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>
+          Ready for engineer callback
+        </span>
+        <span id="escalation-time"></span>
+      </div>
+    </section>
+  </aside>
+</main>
+
+<div id="error" role="status" hidden></div>
+
+<script>
+// =====================================================================
+// Hands-free tuning constants: adjust live during a demo.
+// =====================================================================
+let SILENCE_MS = 400;                 // silence after speech that ends an utterance (default; settable in the UI)
+const SPEECH_RMS_THRESHOLD = 0.015;   // RMS level counted as speech (0..1)
+const MIN_SPEECH_MS = 250;            // speech needed before an utterance counts
+const MAX_UTTERANCE_MS = 15000;       // hard cap per utterance (also applies to push-to-talk)
+const PRE_ROLL_MS = 300;              // audio kept from before speech onset so the first syllable is not clipped
+const POST_PLAYBACK_GUARD_MS = 350;   // ignore the mic briefly after agent audio ends (echo tail)
+const MIN_PTT_MS = 250;               // shorter push-to-talk holds are treated as accidental taps
+const TARGET_SAMPLE_RATE = 16000;     // WAV sent to the server: 16 kHz mono PCM16
+const TURN_TIMEOUT_MS = 45000;        // give up waiting for a reply after this long with no frames
+
+// =====================================================================
+// AudioWorklet source (loaded from a Blob URL so the page stays one file).
+// Collects raw Float32 PCM from channel 0 and posts it in ~1024-sample blocks.
+// =====================================================================
+const WORKLET_SRC = `
+class PcmCapture extends AudioWorkletProcessor {
+  constructor() {
+    super();
+    this.size = 1024;
+    this.buf = new Float32Array(this.size);
+    this.n = 0;
+  }
+  process(inputs) {
+    const input = inputs[0];
+    const ch = input && input[0];
+    if (ch) {
+      for (let i = 0; i < ch.length; i++) {
+        this.buf[this.n++] = ch[i];
+        if (this.n === this.size) {
+          this.port.postMessage(this.buf, [this.buf.buffer]);
+          this.buf = new Float32Array(this.size);
+          this.n = 0;
+        }
+      }
+    }
+    return true;
+  }
+}
+registerProcessor('pcm-capture', PcmCapture);
+`;
+
+// =====================================================================
+// DOM references
+// =====================================================================
+const $ = (id) => document.getElementById(id);
+const ui = {
+  status: $('status'),
+  statusHint: $('status-hint'),
+  talkBtn: $('talk-btn'),
+  talkLabel: $('talk-label'),
+  handsfree: $('handsfree-toggle'),
+  device: $('input-device'),
+  deviceField: $('device-field'),
+  sourceMic: $('source-mic'),
+  sourceTab: $('source-tab'),
+  silence: $('silence-ms'),
+  silenceValue: $('silence-ms-value'),
+  micBtn: $('mic-btn'),
+  micLevel: $('mic-level'),
+  micThreshold: $('mic-threshold'),
+  micName: $('mic-name'),
+  resetBtn: $('reset-btn'),
+  transcript: $('transcript'),
+  scroller: $('transcript-scroller'),
+  typing: $('typing'),
+  latency: $('latency'),
+  conn: $('conn'),
+  reconnectBtn: $('reconnect-btn'),
+  error: $('error'),
+  card: $('escalation-card'),
+  cardReason: $('escalation-reason'),
+  cardFields: $('escalation-fields'),
+  cardJson: $('escalation-json'),
+  cardCopy: $('escalation-copy'),
+  cardTime: $('escalation-time'),
+};
+
+const DEVICE_KEY = 'securado.inputDeviceId';
+const SILENCE_KEY = 'securado.silenceMs';
+
+// =====================================================================
+// Application state
+// =====================================================================
+const state = {
+  // WebSocket
+  ws: null,
+  reconnectTimer: null,
+  reconnectDelay: 1000,
+
+  // Audio graph
+  ctx: null,
+  workletNode: null,
+  workletLoading: null,
+  stream: null,
+  source: null,
+  micReady: false,
+  micStarting: null,
+
+  // Capture
+  handsfree: false,
+  pttActive: false,
+  pttSource: null,        // 'pointer' | 'key'
+  capturing: null,        // { mode: 'ptt'|'vad', chunks, samples, startedAt, speechMs, silenceMs, confirmed }
+  preRoll: [],
+  preRollSamples: 0,
+  lastRms: 0,
+  meterRms: 0,
+
+  // Turn / playback
+  turnInProgress: false,
+  spokeThisTurn: false,
+  playing: false,
+  pendingClips: 0,
+  playChain: Promise.resolve(),
+  playbackGen: 0,
+  currentSource: null,
+  guardUntil: 0,
+  watchdog: null,
+
+  lastStatus: null,
+  errorTimer: null,
+};
+
+// =====================================================================
+// Status handling
+// =====================================================================
+
+/** Underlying conversation state, ignoring local recording. Hands-free is gated on this being 'listening'. */
+function baseState() {
+  if (!isOpen()) return 'disconnected';
+  if (state.playing) return 'speaking';
+  if (state.turnInProgress || state.pendingClips > 0) return state.spokeThisTurn ? 'speaking' : 'thinking';
+  if (!state.micReady) return 'idle';
+  return 'listening';
+}
+
+/** What the big status line shows. */
+function displayState() {
+  const cap = state.capturing;
+  if (cap && (cap.mode === 'ptt' || cap.confirmed)) return 'recording';
+  return baseState();
+}
+
+const HINTS = {
+  idle: 'Enable the microphone to begin',
+  listening: () => state.handsfree ? 'Go ahead, the agent is listening' : 'Hold the button or Space to talk',
+  recording: () => (state.capturing && state.capturing.mode === 'ptt') ? 'Recording. Release to send' : 'Hearing you. Pause to send',
+  thinking: 'Working on a reply. Please wait',
+  speaking: 'Agent is speaking. Please wait',
+  disconnected: 'Connection lost. Reconnecting',
+};
+
+function updateStatus() {
+  const s = displayState();
+  if (s !== state.lastStatus) {
+    state.lastStatus = s;
+    ui.status.textContent = s;
+    document.body.dataset.status = s;
+  }
+  const hint = HINTS[s];
+  ui.statusHint.textContent = typeof hint === 'function' ? hint() : hint;
+  ui.typing.hidden = baseState() !== 'thinking';
+  if (!ui.typing.hidden) scrollToBottom();
+  ui.talkBtn.classList.toggle('active', !!(state.capturing && state.capturing.mode === 'ptt'));
+  ui.talkLabel.textContent = (state.capturing && state.capturing.mode === 'ptt') ? 'Release to send' : 'Hold to talk';
+  ui.micBtn.disabled = state.micReady;
+  ui.micBtn.textContent = inputMode() === 'tab' ? (state.micReady ? 'Tab audio on' : 'Share a tab') : (state.micReady ? 'Microphone on' : 'Enable microphone');
+}
+
+/** Server or client signalled the start of a turn. */
+function beginTurn() {
+  state.turnInProgress = true;
+  state.spokeThisTurn = false;
+  armWatchdog();
+  updateStatus();
+}
+
+/** Turn finished (turn_done, timeout, disconnect or reset). */
+function endTurn() {
+  state.turnInProgress = false;
+  clearTimeout(state.watchdog);
+  if (!state.playing && state.pendingClips === 0) {
+    state.guardUntil = performance.now() + POST_PLAYBACK_GUARD_MS;
+  }
+  updateStatus();
+}
+
+function armWatchdog(ms = TURN_TIMEOUT_MS) {
+  clearTimeout(state.watchdog);
+  state.watchdog = setTimeout(() => {
+    if (state.turnInProgress) {
+      showError('No reply from the server. Ready for the next question.');
+      endTurn();
+    }
+  }, ms);
+}
+
+// =====================================================================
+// WebSocket
+// =====================================================================
+function isOpen() {
+  return !!state.ws && state.ws.readyState === WebSocket.OPEN;
+}
+
+function setConn(kind) {
+  ui.conn.dataset.conn = kind;
+  ui.conn.textContent = kind === 'open' ? 'Connected' : kind === 'connecting' ? 'Connecting' : 'Offline';
+  ui.reconnectBtn.hidden = kind !== 'closed';
+}
+
+function connect() {
+  clearTimeout(state.reconnectTimer);
+  if (state.ws && (state.ws.readyState === WebSocket.CONNECTING || state.ws.readyState === WebSocket.OPEN)) return;
+
+  // Works on plain http and behind an https tunnel (ngrok, cloudflared).
+  const url = (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws';
+  setConn('connecting');
+  let ws;
+  try {
+    ws = new WebSocket(url);
+  } catch (err) {
+    showError('Cannot open ' + url + '. Load this page from the demo server.');
+    setConn('closed');
+    scheduleReconnect();
+    return;
+  }
+  ws.binaryType = 'arraybuffer';
+  state.ws = ws;
+
+  ws.onopen = () => {
+    if (state.ws !== ws) return;
+    state.reconnectDelay = 1000;
+    setConn('open');
+    updateStatus();
+  };
+  ws.onmessage = (ev) => {
+    if (state.ws !== ws || typeof ev.data !== 'string') return;
+    let msg;
+    try { msg = JSON.parse(ev.data); } catch (_) { return; }
+    handleServerMessage(msg);
+  };
+  ws.onclose = () => {
+    if (state.ws !== ws) return;
+    state.ws = null;
+    setConn('closed');
+    endTurn();
+    scheduleReconnect();
+  };
+  ws.onerror = () => { /* onclose follows and handles reconnect */ };
+}
+
+function scheduleReconnect() {
+  clearTimeout(state.reconnectTimer);
+  state.reconnectTimer = setTimeout(connect, state.reconnectDelay);
+  state.reconnectDelay = Math.min(state.reconnectDelay * 2, 10000);
+}
+
+function handleServerMessage(msg) {
+  if (state.turnInProgress) armWatchdog();
+  switch (msg.type) {
+    case 'status':
+      if (msg.state === 'thinking') {
+        if (!state.turnInProgress) beginTurn();
+      } else if (msg.state === 'listening' || msg.state === 'idle') {
+        endTurn();
+      }
+      break;
+    case 'transcript':
+      if (msg.text) addBubble(msg.role === 'caller' ? 'caller' : 'agent', String(msg.text));
+      break;
+    case 'audio':
+      if (msg.data) enqueueAudio(msg.data);
+      break;
+    case 'escalate':
+      showEscalation(msg);
+      break;
+    case 'turn_done':
+      showLatency(msg.timings || {});
+      endTurn();
+      break;
+    case 'error':
+      showError(msg.message || 'Server error');
+      // A turn_done may still follow; if not, stop waiting soon.
+      if (state.turnInProgress) armWatchdog(8000);
+      break;
+    default:
+      break;
+  }
+}
+
+// =====================================================================
+// Audio context, worklet and microphone
+// =====================================================================
+
+/** Create/resume the shared AudioContext. Call synchronously inside user gestures. */
+function ensureContext() {
+  if (!state.ctx) {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) throw new Error('Web Audio is not supported in this browser.');
+    state.ctx = new AC({ latencyHint: 'interactive' });
+    state.ctx.onstatechange = () => updateStatus();
+  }
+  if (state.ctx.state === 'suspended') state.ctx.resume().catch(() => {});
+  return state.ctx;
+}
+
+/** Load the capture worklet once and wire it to a silent sink so it is always processed. */
+function ensureWorklet() {
+  if (state.workletNode) return Promise.resolve(state.workletNode);
+  if (!state.workletLoading) {
+    state.workletLoading = (async () => {
+      const ctx = ensureContext();
+      if (!ctx.audioWorklet) throw new Error('AudioWorklet is unavailable. Use a current browser over https or localhost.');
+      const url = URL.createObjectURL(new Blob([WORKLET_SRC], { type: 'application/javascript' }));
+      try {
+        await ctx.audioWorklet.addModule(url);
+      } finally {
+        URL.revokeObjectURL(url);
+      }
+      const node = new AudioWorkletNode(ctx, 'pcm-capture', {
+        numberOfInputs: 1,
+        numberOfOutputs: 1,
+        outputChannelCount: [1],
+        channelCount: 1,
+        channelCountMode: 'explicit',      // down-mix any stereo input to mono
+        channelInterpretation: 'speakers',
+      });
+      node.port.onmessage = (e) => onChunk(e.data);
+      const sink = ctx.createGain();
+      sink.gain.value = 0;
+      node.connect(sink).connect(ctx.destination);
+      state.workletNode = node;
+      return node;
+    })().catch((err) => {
+      state.workletLoading = null;
+      throw err;
+    });
+  }
+  return state.workletLoading;
+}
+
+/** Feed an audio-only MediaStream into the capture worklet, replacing whatever was attached before.
+ *  Everything downstream (VAD, push-to-talk, WAV encoding, WebSocket) is unchanged. */
+async function attachStream(stream, label, onEnded) {
+  const node = await ensureWorklet();
+
+  // Tear down the previous stream.
+  if (state.source) { try { state.source.disconnect(); } catch (_) {} }
+  if (state.stream) state.stream.getTracks().forEach((t) => t.stop());
+
+  state.stream = stream;
+  state.source = state.ctx.createMediaStreamSource(stream);
+  state.source.connect(node);
+  state.micReady = true;
+  state.capturing = state.capturing && state.capturing.mode === 'ptt' ? state.capturing : null;
+  clearPreRoll();
+  ui.micName.textContent = label;
+
+  const track = stream.getAudioTracks()[0];
+  if (track) {
+    track.onended = () => {
+      if (state.stream !== stream) return;
+      state.micReady = false;
+      ui.micName.textContent = 'No input';
+      onEnded();
+      updateStatus();
+    };
+  }
+  updateStatus();
+  return track;
+}
+
+/** Microphone path. Browser processing is off: echo cancellation, noise suppression and AGC all false. */
+async function openMic(deviceId) {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    throw new Error('Microphone access needs https or localhost.');
+  }
+  const audio = { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1 };
+  if (deviceId) audio.deviceId = { exact: deviceId };
+  const stream = await navigator.mediaDevices.getUserMedia({ audio });
+  const track = await attachStream(stream, (stream.getAudioTracks()[0] || {}).label || 'Microphone', () => {
+    showError('Microphone disconnected. Choose another input device.');
+    refreshDevices();
+  });
+  const settings = track && track.getSettings ? track.getSettings() : {};
+  // Labels become available after permission is granted, so refresh the list now.
+  await refreshDevices(settings.deviceId || deviceId || '');
+}
+
+/** Captured-tab path: getDisplayMedia, drop the video track, keep only the tab's audio. */
+async function openTab() {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
+    throw new Error('Tab capture is not supported in this browser. Use Chrome or Edge.');
+  }
+  const shared = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true });
+  shared.getVideoTracks().forEach((t) => { t.stop(); shared.removeTrack(t); });
+  const audioTracks = shared.getAudioTracks();
+  if (!audioTracks.length) {
+    shared.getTracks().forEach((t) => t.stop());
+    const err = new Error('The source you picked has no audio. Choose "Captured tab" again, pick a Chrome tab, and tick "Also share tab audio".');
+    err.name = 'NoTabAudio';
+    throw err;
+  }
+  const stream = new MediaStream([audioTracks[0]]);
+  await attachStream(stream, 'Captured tab' + (audioTracks[0].label ? ': ' + audioTracks[0].label : ''), () => {
+    showError('Tab sharing stopped. Choose "Captured tab" again to re-share, or switch to Microphone.');
+  });
+}
+
+function inputMode() { return ui.sourceTab.checked ? 'tab' : 'mic'; }
+
+/** Open the selected input. On the mic path, fall back to the default device if the saved one is gone. */
+function openInput() {
+  if (inputMode() === 'tab') return openTab();
+  const saved = localStorage.getItem(DEVICE_KEY) || '';
+  return openMic(saved).catch((err) => {
+    if (saved && err && (err.name === 'OverconstrainedError' || err.name === 'NotFoundError')) {
+      localStorage.removeItem(DEVICE_KEY);
+      return openMic('');
+    }
+    throw err;
+  });
+}
+
+/** Start the input once (on a user gesture). */
+function ensureMic() {
+  if (state.micReady) return Promise.resolve();
+  if (!state.micStarting) {
+    state.micStarting = openInput().finally(() => { state.micStarting = null; });
+  }
+  return state.micStarting;
+}
+
+/** Populate the input device <select> from enumerateDevices(). */
+async function refreshDevices(selectedId) {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return;
+  let devices = [];
+  try { devices = await navigator.mediaDevices.enumerateDevices(); } catch (_) { return; }
+  const inputs = devices.filter((d) => d.kind === 'audioinput');
+  const want = selectedId !== undefined ? selectedId : ui.device.value;
+
+  ui.device.textContent = '';
+  if (!inputs.length) {
+    ui.device.appendChild(new Option('No input devices found', ''));
+    return;
+  }
+  inputs.forEach((d, i) => {
+    const label = d.label || ('Microphone ' + (i + 1) + (state.micReady ? '' : ' (enable mic to see names)'));
+    ui.device.appendChild(new Option(label, d.deviceId));
+  });
+  if (want && inputs.some((d) => d.deviceId === want)) ui.device.value = want;
+}
+
+function micErrorMessage(err) {
+  if (!err) return 'Microphone error';
+  if (err.name === 'NoTabAudio') return err.message;
+  if (err.name === 'NotAllowedError' && inputMode() === 'tab') return 'Tab sharing was cancelled. Choose "Captured tab" again to pick a tab.';
+  if (err.name === 'NotAllowedError') return 'Microphone permission was denied. Allow it in the browser address bar.';
+  if (err.name === 'NotFoundError') return 'No microphone found.';
+  if (err.name === 'NotReadableError') return 'The microphone is in use by another application.';
+  return 'Microphone error: ' + (err.message || err.name || err);
+}
+
+// =====================================================================
+// Capture: push-to-talk and hands-free (energy-based VAD)
+// =====================================================================
+function computeRms(buf) {
+  let sum = 0;
+  for (let i = 0; i < buf.length; i++) sum += buf[i] * buf[i];
+  return Math.sqrt(sum / (buf.length || 1));
+}
+
+function pushPreRoll(chunk) {
+  state.preRoll.push(chunk);
+  state.preRollSamples += chunk.length;
+  const max = Math.round(state.ctx.sampleRate * PRE_ROLL_MS / 1000);
+  while (state.preRoll.length > 1 && state.preRollSamples - state.preRoll[0].length >= max) {
+    state.preRollSamples -= state.preRoll.shift().length;
+  }
+}
+
+function clearPreRoll() {
+  state.preRoll = [];
+  state.preRollSamples = 0;
+}
+
+function appendCapture(cap, chunk) {
+  cap.chunks.push(chunk);
+  cap.samples += chunk.length;
+}
+
+/** Called for every ~1024-sample block from the worklet. */
+function onChunk(chunk) {
+  if (!state.ctx || !(chunk instanceof Float32Array)) return;
+  const rate = state.ctx.sampleRate;
+  const chunkMs = (chunk.length / rate) * 1000;
+  const rms = computeRms(chunk);
+  state.lastRms = rms;
+
+  const cap = state.capturing;
+
+  // Push-to-talk: record everything while held.
+  if (cap && cap.mode === 'ptt') {
+    appendCapture(cap, chunk);
+    if ((cap.samples / rate) * 1000 >= MAX_UTTERANCE_MS) {
+      state.capturing = null;          // auto-send at the cap; the later release is a no-op
+      sendUtterance(cap.chunks, cap.samples);
+      updateStatus();
+    }
+    return;
+  }
+
+  const base = baseState();
+  const quiet = base === 'listening' && performance.now() >= state.guardUntil;
+
+  // Hands-free detector runs only while truly listening (never while the agent talks or thinks).
+  if (!state.handsfree || !quiet) {
+    if (cap) { state.capturing = null; updateStatus(); }
+    if (quiet) pushPreRoll(chunk); else clearPreRoll();
+    return;
+  }
+
+  let c = cap;
+  if (!c) {
+    if (rms < SPEECH_RMS_THRESHOLD) { pushPreRoll(chunk); return; }
+    // Possible speech onset: start a candidate utterance including the pre-roll.
+    c = state.capturing = {
+      mode: 'vad', chunks: state.preRoll.slice(), samples: state.preRollSamples,
+      speechMs: 0, silenceMs: 0, confirmed: false,
+    };
+    clearPreRoll();
+  }
+
+  appendCapture(c, chunk);
+  if (rms >= SPEECH_RMS_THRESHOLD) {
+    c.speechMs += chunkMs;
+    c.silenceMs = 0;
+  } else {
+    c.silenceMs += chunkMs;
+  }
+  if (!c.confirmed && c.speechMs >= MIN_SPEECH_MS) {
+    c.confirmed = true;
+    updateStatus();
+  }
+
+  const totalMs = (c.samples / rate) * 1000;
+  if (c.silenceMs >= SILENCE_MS || totalMs >= MAX_UTTERANCE_MS) {
+    state.capturing = null;
+    if (c.confirmed) sendUtterance(c.chunks, c.samples);   // otherwise it was a blip: discard
+    updateStatus();
+  }
+}
+
+async function pttStart(source) {
+  if (state.pttActive) return;
+  state.pttActive = true;
+  state.pttSource = source;
+  try {
+    ensureContext();               // must happen synchronously inside the gesture
+  } catch (err) {
+    state.pttActive = false;
+    showError(err.message);
+    return;
+  }
+  if (state.playing || state.pendingClips > 0) stopPlayback();   // barge-in: talking cuts the agent off
+
+  try {
+    await ensureMic();
+  } catch (err) {
+    state.pttActive = false;
+    showError(micErrorMessage(err));
+    updateStatus();
+    return;
+  }
+  if (!state.pttActive) return;    // released while the permission prompt was open
+
+  const usePreRoll = baseState() === 'listening';
+  state.capturing = {
+    mode: 'ptt',
+    chunks: usePreRoll ? state.preRoll.slice() : [],
+    samples: usePreRoll ? state.preRollSamples : 0,
+    startedAt: performance.now(),
+  };
+  clearPreRoll();
+  updateStatus();
+}
+
+function pttStop(source) {
+  if (!state.pttActive || (source && state.pttSource !== source)) return;
+  state.pttActive = false;
+  state.pttSource = null;
+  const cap = state.capturing;
+  if (!cap || cap.mode !== 'ptt') { updateStatus(); return; }
+  state.capturing = null;
+  if (performance.now() - cap.startedAt < MIN_PTT_MS) {
+    showError('Hold the button while you speak, then release.', 2500);
+    updateStatus();
+    return;
+  }
+  sendUtterance(cap.chunks, cap.samples);
+  updateStatus();
+}
+
+// =====================================================================
+// Encoding: resample to 16 kHz, Float32 -> Int16, WAV container
+// =====================================================================
+function resample(input, inRate, outRate) {
+  if (inRate === outRate) return input;
+  const ratio = inRate / outRate;
+  const outLen = Math.floor(input.length / ratio);
+  const out = new Float32Array(outLen);
+  if (ratio > 1) {
+    // Decimate by averaging every input sample that falls into each output slot.
+    for (let i = 0; i < outLen; i++) {
+      const start = Math.floor(i * ratio);
+      const end = Math.min(input.length, Math.floor((i + 1) * ratio));
+      let sum = 0;
+      for (let j = start; j < end; j++) sum += input[j];
+      out[i] = end > start ? sum / (end - start) : input[start];
+    }
+  } else {
+    // Upsample (unusual) with linear interpolation.
+    for (let i = 0; i < outLen; i++) {
+      const pos = i * ratio;
+      const i0 = Math.floor(pos);
+      const i1 = Math.min(i0 + 1, input.length - 1);
+      out[i] = input[i0] + (input[i1] - input[i0]) * (pos - i0);
+    }
+  }
+  return out;
+}
+
+function floatTo16(f32) {
+  const out = new Int16Array(f32.length);
+  for (let i = 0; i < f32.length; i++) {
+    const s = Math.max(-1, Math.min(1, f32[i]));
+    out[i] = s < 0 ? s * 0x8000 : s * 0x7fff;
+  }
+  return out;
+}
+
+function encodeWav(pcm16, sampleRate) {
+  const dataLen = pcm16.length * 2;
+  const buf = new ArrayBuffer(44 + dataLen);
+  const v = new DataView(buf);
+  const str = (off, s) => { for (let i = 0; i < s.length; i++) v.setUint8(off + i, s.charCodeAt(i)); };
+  str(0, 'RIFF');
+  v.setUint32(4, 36 + dataLen, true);
+  str(8, 'WAVE');
+  str(12, 'fmt ');
+  v.setUint32(16, 16, true);              // fmt chunk size
+  v.setUint16(20, 1, true);               // PCM
+  v.setUint16(22, 1, true);               // mono
+  v.setUint32(24, sampleRate, true);
+  v.setUint32(28, sampleRate * 2, true);  // byte rate
+  v.setUint16(32, 2, true);               // block align
+  v.setUint16(34, 16, true);              // bits per sample
+  str(36, 'data');
+  v.setUint32(40, dataLen, true);
+  let off = 44;
+  for (let i = 0; i < pcm16.length; i++, off += 2) v.setInt16(off, pcm16[i], true);
+  return buf;
+}
+
+function sendUtterance(chunks, totalSamples) {
+  if (!totalSamples) return;
+  if (!isOpen()) {
+    showError('Not connected to the server. That utterance was not sent.');
+    return;
+  }
+  const merged = new Float32Array(totalSamples);
+  let off = 0;
+  for (const c of chunks) { merged.set(c, off); off += c.length; }
+  const wav = encodeWav(floatTo16(resample(merged, state.ctx.sampleRate, TARGET_SAMPLE_RATE)), TARGET_SAMPLE_RATE);
+  state.ws.send(wav);
+  beginTurn();   // thinking until the first audio clip plays (or turn_done)
+}
+
+// =====================================================================
+// Playback: FIFO queue of decoded clips, never overlapping
+// =====================================================================
+function base64ToArrayBuffer(b64) {
+  const bin = atob(b64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return bytes.buffer;
+}
+
+function decodeAudio(ctx, ab) {
+  // Supports both the promise and the legacy callback form of decodeAudioData.
+  return new Promise((resolve, reject) => {
+    const p = ctx.decodeAudioData(ab, resolve, reject);
+    if (p && typeof p.then === 'function') p.then(resolve, reject);
+  });
+}
+
+function enqueueAudio(b64) {
+  let ctx;
+  try { ctx = ensureContext(); } catch (err) { showError(err.message); return; }
+  let bytes;
+  try { bytes = base64ToArrayBuffer(b64); } catch (_) { showError('Received an unreadable audio frame.'); return; }
+
+  const gen = state.playbackGen;
+  state.pendingClips++;
+  updateStatus();
+
+  const decoded = decodeAudio(ctx, bytes);   // decode now, in parallel with whatever is playing
+  decoded.catch(() => {});                   // handled in the chain below
+  state.playChain = state.playChain
+    .then(() => decoded)
+    .then((buffer) => (gen === state.playbackGen ? playBuffer(buffer) : null))
+    .catch((err) => { if (gen === state.playbackGen) showError('Could not play agent audio: ' + ((err && err.message) || err)); })
+    .then(() => {
+      state.pendingClips = Math.max(0, state.pendingClips - 1);
+      if (!state.playing && state.pendingClips === 0) state.guardUntil = performance.now() + POST_PLAYBACK_GUARD_MS;
+      updateStatus();
+    });
+}
+
+function playBuffer(buffer) {
+  return new Promise((resolve) => {
+    const src = state.ctx.createBufferSource();
+    src.buffer = buffer;
+    src.connect(state.ctx.destination);
+    src.onended = () => {
+      if (state.currentSource === src) {
+        state.currentSource = null;
+        state.playing = false;
+      }
+      resolve();
+    };
+    state.currentSource = src;
+    state.playing = true;
+    state.spokeThisTurn = true;
+    clearPreRoll();
+    if (state.capturing && state.capturing.mode === 'vad') state.capturing = null;
+    updateStatus();
+    src.start();
+  });
+}
+
+/** Stop the current clip and drop anything still queued. */
+function stopPlayback() {
+  state.playbackGen++;
+  const src = state.currentSource;
+  state.currentSource = null;
+  state.playing = false;
+  if (src) { try { src.stop(); } catch (_) {} }
+  updateStatus();
+}
+
+// =====================================================================
+// Transcript
+// =====================================================================
+function addBubble(role, text) {
+  const wrap = document.createElement('div');
+  wrap.className = 'msg ' + role;
+  const who = document.createElement('div');
+  who.className = 'who';
+  who.textContent = role === 'caller' ? 'Caller' : 'Securado agent';
+  const bubble = document.createElement('div');
+  bubble.className = 'bubble';
+  bubble.dir = 'auto';                 // Arabic renders RTL, English LTR
+  bubble.textContent = text;
+  wrap.append(who, bubble);
+  ui.transcript.appendChild(wrap);
+  scrollToBottom();
+}
+
+function scrollToBottom() {
+  requestAnimationFrame(() => { ui.scroller.scrollTop = ui.scroller.scrollHeight; });
+}
+
+// =====================================================================
+// Escalation card
+// =====================================================================
+const EM_DASH = '—';
+
+function isMissing(v) {
+  return v === undefined || v === null || (typeof v === 'string' && v.trim() === '') || (Array.isArray(v) && v.length === 0);
+}
+
+function asText(v) {
+  if (Array.isArray(v)) return v.map(asText).join(', ');
+  if (v && typeof v === 'object') return JSON.stringify(v);
+  return String(v).trim();
+}
+
+/** Show the callback number as two groups of 4 digits (8-digit local numbers), keeping any country code. */
+function formatPhone(v) {
+  const raw = asText(v);
+  const digits = raw.replace(/\D/g, '');
+  if (digits.length < 8) return raw;
+  const local = digits.slice(-8);
+  const prefix = digits.slice(0, -8).replace(/^00/, '');
+  const grouped = local.slice(0, 4) + ' ' + local.slice(4);
+  return prefix ? '+' + prefix + ' ' + grouped : grouped;
+}
+
+function formatLanguage(v) {
+  const s = asText(v);
+  const k = s.toLowerCase();
+  if (k === 'ar' || k.startsWith('ar-') || k.startsWith('arab')) return 'Arabic (العربية)';
+  if (k === 'en' || k.startsWith('en-') || k.startsWith('engl')) return 'English';
+  if (k === 'mixed' || k === 'both' || k === 'ar/en' || k === 'en/ar') return 'Arabic and English';
+  return s;
+}
+
+function formatReason(v) {
+  const s = asText(v).replace(/[_-]+/g, ' ');
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
+const ESCALATION_ROWS = [
+  { key: 'caller_name',     label: 'Name' },
+  { key: 'company',         label: 'Company', alt: 'caller_company' },
+  { key: 'callback_number', label: 'Callback number', format: formatPhone, cls: 'phone', dir: 'ltr' },
+  { key: 'symptoms',        label: "What they're seeing", cls: 'long' },
+  { key: 'started_at',      label: 'Started' },
+  { key: 'language',        label: 'Language', format: formatLanguage },
+];
+
+function showEscalation(msg) {
+  const f = (msg && msg.fields) || {};
+
+  ui.cardReason.textContent = isMissing(f.reason) ? EM_DASH : formatReason(f.reason);
+  ui.cardReason.dir = 'auto';
+  ui.cardReason.parentElement.title = isMissing(f.reason) ? 'Escalation reason' : asText(f.reason);
+
+  ui.cardFields.textContent = '';
+  ESCALATION_ROWS.forEach((row, i) => {
+    const div = document.createElement('div');
+    div.className = 'esc-row';
+    div.style.setProperty('--i', String(i));
+    const dt = document.createElement('dt');
+    dt.textContent = row.label;
+    const dd = document.createElement('dd');
+    const v = isMissing(f[row.key]) && row.alt ? f[row.alt] : f[row.key];
+    if (isMissing(v)) {
+      dd.textContent = EM_DASH;
+      dd.className = 'missing';
+    } else {
+      dd.textContent = row.format ? row.format(v) : asText(v);
+      if (row.cls) dd.className = row.cls;
+      dd.dir = row.dir || 'auto';
+    }
+    div.append(dt, dd);
+    ui.cardFields.appendChild(div);
+  });
+
+  ui.cardJson.textContent = JSON.stringify(msg, null, 2);
+  ui.cardTime.textContent = 'Created ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+
+  // (Re)play the reveal animation.
+  document.body.classList.add('escalated');
+  ui.card.hidden = false;
+  ui.card.classList.remove('reveal');
+  void ui.card.offsetWidth;
+  ui.card.classList.add('reveal');
+  requestAnimationFrame(() => ui.card.scrollIntoView({ behavior: 'smooth', block: 'nearest' }));
+}
+
+function hideEscalation() {
+  ui.card.hidden = true;
+  ui.card.classList.remove('reveal');
+  ui.cardFields.textContent = '';
+  ui.cardJson.textContent = '';
+  document.body.classList.remove('escalated');
+}
+
+// =====================================================================
+// Latency readout and errors
+// =====================================================================
+function showLatency(t) {
+  const fmt = (v) => (typeof v === 'number' && isFinite(v)) ? Math.round(v).toLocaleString() + ' ms' : EM_DASH;
+  const parts = [['STT', t.stt_ms], ['Claude', t.claude_ms], ['TTS', t.tts_ms], ['Total', t.total_ms]];
+  ui.latency.textContent = '';
+  parts.forEach(([label, v], i) => {
+    if (i) {
+      const sep = document.createElement('span');
+      sep.className = 'sep';
+      sep.textContent = '·';
+      ui.latency.appendChild(sep);
+    }
+    ui.latency.appendChild(document.createTextNode(label + ' '));
+    const b = document.createElement('b');
+    b.textContent = fmt(v);
+    ui.latency.appendChild(b);
+  });
+}
+
+function showError(text, ms = 7000) {
+  ui.error.textContent = text;
+  ui.error.hidden = false;
+  clearTimeout(state.errorTimer);
+  state.errorTimer = setTimeout(() => { ui.error.hidden = true; }, ms);
+}
+
+// =====================================================================
+// New call
+// =====================================================================
+function newCall() {
+  try { ensureContext(); } catch (_) {}
+  stopPlayback();
+  state.capturing = null;
+  state.pttActive = false;
+  clearPreRoll();
+  endTurn();
+  if (isOpen()) state.ws.send(JSON.stringify({ type: 'reset' }));
+  ui.transcript.textContent = '';
+  hideEscalation();
+  ui.latency.textContent = 'Latency ' + EM_DASH;
+  ui.error.hidden = true;
+  updateStatus();
+}
+
+// =====================================================================
+// Mic level meter (also shows the hands-free threshold, handy for tuning)
+// =====================================================================
+function levelToPct(rms) {
+  if (rms <= 0) return 0;
+  const db = 20 * Math.log10(rms);           // -60 dB .. 0 dB mapped to 0..100 %
+  return Math.max(0, Math.min(100, ((db + 60) / 60) * 100));
+}
+
+function meterLoop() {
+  state.meterRms = Math.max(state.lastRms, state.meterRms * 0.85);
+  ui.micLevel.style.width = (state.micReady ? levelToPct(state.meterRms) : 0).toFixed(1) + '%';
+  ui.micLevel.classList.toggle('hot', state.lastRms >= SPEECH_RMS_THRESHOLD);
+  requestAnimationFrame(meterLoop);
+}
+
+// =====================================================================
+// Event wiring
+// =====================================================================
+
+// Hold-to-talk button (mouse, pen and touch via pointer events).
+ui.talkBtn.addEventListener('pointerdown', (e) => {
+  if (e.button !== undefined && e.button !== 0) return;
+  e.preventDefault();
+  pttStart('pointer');
+});
+['pointerup', 'pointerleave', 'pointercancel'].forEach((type) => {
+  ui.talkBtn.addEventListener(type, () => pttStop('pointer'));
+});
+window.addEventListener('pointerup', () => pttStop('pointer'));
+ui.talkBtn.addEventListener('contextmenu', (e) => e.preventDefault());   // long-press menu on mobile
+ui.talkBtn.addEventListener('click', (e) => e.preventDefault());
+
+// Space bar acts as push-to-talk (except inside form fields).
+function isTypingTarget(t) {
+  if (!t || !t.tagName) return false;
+  if (t.tagName === 'SELECT' || t.tagName === 'TEXTAREA' || t.isContentEditable) return true;
+  return t.tagName === 'INPUT' && !['checkbox', 'radio', 'button'].includes(t.type);
+}
+window.addEventListener('keydown', (e) => {
+  if (e.code !== 'Space' || isTypingTarget(e.target)) return;
+  e.preventDefault();
+  if (!e.repeat) pttStart('key');
+});
+window.addEventListener('keyup', (e) => {
+  if (e.code !== 'Space' || isTypingTarget(e.target)) return;
+  e.preventDefault();
+  pttStop('key');
+});
+window.addEventListener('blur', () => { pttStop(); });
+
+// Hands-free toggle.
+ui.handsfree.addEventListener('change', async () => {
+  state.handsfree = ui.handsfree.checked;
+  if (state.capturing && state.capturing.mode === 'vad') state.capturing = null;
+  if (state.handsfree) {
+    try {
+      ensureContext();
+      await ensureMic();
+    } catch (err) {
+      showError(micErrorMessage(err));
+    }
+  }
+  updateStatus();
+});
+
+// Enable microphone button.
+ui.micBtn.addEventListener('click', async () => {
+  try {
+    ensureContext();
+    await ensureMic();
+  } catch (err) {
+    showError(micErrorMessage(err));
+  }
+  updateStatus();
+});
+
+// Audio source: Microphone (getUserMedia) or Captured tab (getDisplayMedia, audio track only).
+function syncSourceUi() {
+  const tab = inputMode() === 'tab';
+  ui.device.disabled = tab;
+  ui.deviceField.classList.toggle('disabled', tab);
+  ui.micBtn.textContent = tab ? 'Share a tab' : 'Enable microphone';
+}
+[ui.sourceMic, ui.sourceTab].forEach((el) => el.addEventListener('change', async () => {
+  syncSourceUi();
+  state.capturing = null;
+  state.pttActive = false;
+  try {
+    ensureContext();
+    await openInput();   // this change event is a user gesture, so the tab picker may open here
+  } catch (err) {
+    // Leave nothing half-attached: drop the old stream so the agent never hears the wrong source.
+    if (state.source) { try { state.source.disconnect(); } catch (_) {} }
+    if (state.stream) state.stream.getTracks().forEach((t) => t.stop());
+    state.stream = null; state.source = null; state.micReady = false;
+    ui.micName.textContent = 'No input';
+    showError(micErrorMessage(err));
+  }
+  updateStatus();
+}));
+
+// Silence cutoff (hands-free): settable live, remembered in this browser.
+function setSilence(ms) {
+  SILENCE_MS = ms;
+  ui.silence.value = String(ms);
+  ui.silenceValue.textContent = ms + ' ms';
+}
+ui.silence.addEventListener('input', () => {
+  const ms = parseInt(ui.silence.value, 10);
+  setSilence(ms);
+  localStorage.setItem(SILENCE_KEY, String(ms));
+});
+
+// Input device selection (microphone path only): re-open the stream on the chosen device.
+ui.device.addEventListener('change', async () => {
+  if (inputMode() !== 'mic') return;
+  const id = ui.device.value;
+  if (id) localStorage.setItem(DEVICE_KEY, id); else localStorage.removeItem(DEVICE_KEY);
+  try {
+    ensureContext();
+    state.capturing = null;
+    await openMic(id);
+  } catch (err) {
+    showError(micErrorMessage(err));
+    updateStatus();
+  }
+});
+if (navigator.mediaDevices && navigator.mediaDevices.addEventListener) {
+  navigator.mediaDevices.addEventListener('devicechange', () => refreshDevices());
+}
+
+ui.resetBtn.addEventListener('click', newCall);
+ui.reconnectBtn.addEventListener('click', () => { state.reconnectDelay = 1000; connect(); });
+ui.error.addEventListener('click', () => { ui.error.hidden = true; });
+ui.cardCopy.addEventListener('click', async () => {
+  try {
+    await navigator.clipboard.writeText(ui.cardJson.textContent);
+    ui.cardCopy.textContent = 'Copied';
+  } catch (_) {
+    ui.cardCopy.textContent = 'Copy failed';
+  }
+  setTimeout(() => { ui.cardCopy.textContent = 'Copy JSON'; }, 1500);
+});
+
+// =====================================================================
+// Boot
+// =====================================================================
+ui.micThreshold.style.left = levelToPct(SPEECH_RMS_THRESHOLD).toFixed(1) + '%';
+state.handsfree = ui.handsfree.checked;
+ui.sourceMic.checked = true;   // default source is always Microphone on load
+syncSourceUi();
+{
+  const savedSilence = parseInt(localStorage.getItem(SILENCE_KEY) || '', 10);
+  setSilence(savedSilence >= 150 && savedSilence <= 1500 ? savedSilence : SILENCE_MS);
+}
+refreshDevices(localStorage.getItem(DEVICE_KEY) || '');
+connect();
+updateStatus();
+requestAnimationFrame(meterLoop);
+</script>
+</body>
+</html>

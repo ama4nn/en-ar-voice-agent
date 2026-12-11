@@ -1,0 +1,96 @@
+# BUILD_LOG
+
+- **Stage 1 (environment): PASS.** Python 3.12.10. Created `.venv`. System Python had none of the 7 packages, so all were installed into the venv: anthropic 2.18.0, fastapi 0.165.2, uvicorn[standard] 0.56.0, httpx 0.29.0, python-dotenv 1.2.4, websockets 17.4, pytest 9.2.0. ffmpeg 9.0.2 and cloudflared 2026.7.3 are on PATH; ngrok is not. Self-check printed `ok`.
+- **Stage 2 (smoke test): FAIL, build stopped here.**
+  - Munsit TTS: global region, `faseeh-v1-preview`, 24 kHz WAV of 4.5 s.
+  - Munsit STT: `munsit-en-ar`, Arabic round-trip similarity 1.00. English round-trip also 1.00.
+  - Claude: 401 `Invalid bearer token`. `ANTHROPIC_API_KEY` in `.env` is 3 characters long (the `...` placeholder), not a real key.
+  - Changes made:
+    - Renamed my `CLAUDE_EFFORT`/`CLAUDE_MODEL` env vars to `HOTLINE_CLAUDE_*`, because Claude Code already sets `CLAUDE_EFFORT`.
+    - `smoke_test.py` now fails fast on a placeholder key.
+- **Stage 2, rerun after switching to OpenRouter: still FAIL, build stopped.**
+  - What changed:
+    - Claude calls now go through OpenRouter's Anthropic-compatible endpoint (`https://openrouter.ai/api`, Bearer auth). This is selected when `OPENROUTER_API_KEY` is set; `LLM_BASE_URL` and `LLM_MODEL` env vars override the defaults.
+    - Added a Stage 2 tool-call assertion: a trivial `record_number` tool must fire with digits `95443211`. If the configured model fails, the test switches to the next candidate (Opus 5.5 → Sonnet 5.5 → Haiku 5.5) and never changes the prompt. The winning model is saved in `out/selected_model_<provider>.txt`.
+    - Frontend: echo cancellation and noise suppression are now off when the input is a virtual cable (CABLE, VB-Audio, VoiceMeeter, BlackHole), as approved.
+  - Result: Munsit TTS and STT pass again. The Claude check fails because `.env` has no `OPENROUTER_API_KEY`.
+- **Stage 2, rerun with the OpenRouter key: PASS.**
+  - Munsit TTS: 24 kHz WAV, 4.6 s.
+  - Munsit STT: Arabic similarity 1.00.
+  - `anthropic/claude-opus-5.5` via OpenRouter: plain reply in 1.9 s; the tool call fired with the correct digits in 1.8 s. No model switch was needed.
+- **Stage 3 (backend): PASS on the 2nd attempt.**
+  - 1st attempt: OpenRouter 402. The account could only afford about 2,000 tokens and each turn asked for up to 2,048. I lowered per-turn `max_tokens` to 1,024.
+  - WebSocket round-trip with `out/tts_test.wav` returned an Arabic agent reply plus one WAV clip. Total 6.5 s: STT 1.8 s, Claude 3.4 s, TTS 1.3 s.
+- **Stage 4 (frontend): PASS.**
+  - `static/index.html` was written by a subagent.
+  - My check: GET / returns 200; every required id is present; an AudioWorklet is used and MediaRecorder is not; `SILENCE_MS = 700` is a top-level constant; no external dependencies.
+  - Added after approval: echo cancellation and noise suppression are off for virtual-cable inputs.
+- **Stage 5 (prompt): PASS.**
+  - `prompt.py` is a single system-prompt string with all 10 spec headings.
+  - The Arabic announcement stays `[PLACEHOLDER]` (constant `ARABIC_ANNOUNCEMENT`).
+  - Behaviour is verified in Stage 6.
+- **Stage 6 (scripted calls): BLOCKED by OpenRouter credits. Prompt revision 0, nothing changed.**
+  - Fixtures: a subagent generated 18 caller clips in `out/fixtures/` with a separate caller voice ("Turki - Najdi"). I validated them: all are valid WAVs and the cache works.
+  - English call, turns 1–4 correct:
+    - Asked for the company and the number in order, recovering "Muscat Logistics" from STT's "مسكت logistics".
+    - Read the number back as "nine five four four, three two one one. Is that correct?"
+    - After the confirmation, moved on to symptoms.
+    - No re-asks, no exclamation marks.
+  - From the 5th English turn onward, every LLM call returned OpenRouter 402 `billing_error` ("would exceed your available credits"). Free tier: total_credits 0, usage $0.019.
+  - All 4 tests fail on that error only. No prompt or behaviour failure has been observed yet.
+  - Stopped here: no retries, no model downgrade for cost.
+  - Munsit STT quirks seen in fixtures:
+    - "قبل حوالي عشرين دقيقة" comes back with invented camera-metadata text appended.
+    - English "Al Balushi" comes back in Arabic script.
+- **Change request: agent speaks first, plus a ROUTER section.**
+  - The server speaks the fixed `OPENING_LINE` on WebSocket connect and on New call. TTS only, never the model.
+  - `prompt.py` gains an OPENING LINE section (so ROUTER's "opening line above" refers to something real) and ROUTER, verbatim, above COLLECT.
+  - Intake openers are fixed strings. A new `set_language` tool lets the model judge the language; the server then speaks `INTAKE_OPENERS[lang]` and drops any model text from that response.
+  - Stage 6 scripts now start with a language answer, and a new `test_router_unclear` covers a bare name → ask once → default to Arabic.
+  - Verified without the LLM:
+    - Live socket: the opening line arrives verbatim with 4.3 s of audio, on connect and on reset.
+    - Mocked-model checks: the opener replaces model text; history stays valid; escalation inherits the router language.
+    - Munsit STT heard the caller fixture "Ahmed" as "محمد".
+  - Not verified live: OpenRouter still has $0 credits (usage $0.041).
+- **Change request: model layer moved to the local Claude Code subscription. OpenRouter removed.**
+  - **Route taken: 1, the Claude Agent SDK for Python** (`claude-agent-sdk` 0.2.190, newly installed into `.venv`; its bundled CLI is Claude Code 2.1.337).
+  - `escalate` and `set_language` stay real tools, served in-process through the SDK's MCP bridge.
+  - Each call gets one `ClaudeSDKClient`, which is one CLI subprocess; the CLI holds the history. The process is closed on New call and on disconnect.
+  - Isolation:
+    - `tools=[]`: no Bash, Read or web tools.
+    - `strict_mcp_config`: ignores MCP servers configured on this machine.
+    - `setting_sources=[]`: no user or project settings, hooks or CLAUDE.md.
+    - Our system prompt replaces Claude Code's.
+    - `cwd` is an empty `out/agent_cwd`.
+  - Auth: the local Claude Code login. `ANTHROPIC_API_KEY`, auth token and base URL are stripped from the environment so nothing falls back to API billing.
+  - Model: the CLI default for the login (override with `HOTLINE_MODEL`). Effort is left at the default; no latency tuning, as asked.
+  - What it costs us:
+    - Usage counts against the user's subscription limits, not an API bill.
+    - Every call spawns a CLI process, so the first turn of each call is slower.
+    - We lose OpenRouter's/Anthropic's request-level knobs (fallbacks, explicit `max_tokens`).
+    - Windows: uvicorn must run **without `--reload`**, because `--reload` uses a SelectorEventLoop that cannot spawn the CLI. The server logs an error if started that way.
+  - Removed: OpenRouter client code, and the LLM checks in `smoke_test.py` (now Munsit-only).
+  - The Munsit warm-up at server startup is removed, so startup makes no network calls.
+  - Verified without model or Munsit calls: everything compiles and imports; agent options build offline; the server starts on the Proactor loop; GET / returns 200.
+  - **Not verified:** any live model turn. Per instruction, I made zero model calls and zero Munsit calls; the user tests by voice.
+- **Change request: PROMPT-SPEC.md applied. No model or Munsit calls made.**
+  1. `prompt.py` is now exactly Section 3. It was extracted from the spec file and compared byte-for-byte; "soo" and the Arabic are untouched. The router is gone, as the spec says.
+     - Consequences:
+       - Removed the `set_language` tool and the code-forced intake openers, because the prompt says escalate is the only tool. The model now says the [FIRST TURN] lines itself.
+       - Escalate schema aligned to the prompt's [ESCALATE] section: field `company` (was `caller_company`); only `symptoms` and `reason` required ("leave out anything you do not have").
+       - Tool result is now "Connected…". Any model text after the escalate call is dropped, never spoken ("say NOTHING more"). This also fixes the operator-report leak seen in the first voice test.
+  2. The Section 2 first message is in `fixed_lines.py`, including "weee". On the first call that needs it, the server renders it once through Munsit (speed 1.1 per Section 4, `FIRST_MESSAGE_SPEED`) and saves it to `out/cache/first_message_<hash>.wav`; every later call plays the file. The hash covers text, voice, model, rate and speed.
+  3. Escalate `reason` gains `out_of_scope`; `language` gains `mixed`. The page card already displays "mixed" and now reads `company`.
+  4. `SILENCE_MS` changed from 700 to 400.
+  5. The `[PLACEHOLDER]` Arabic announcement and the `ARABIC_ANNOUNCEMENT` constant are gone. No code references them; only historical docs mention them. The README warning now flags the two Section 5 Arabic lines for native-speaker review.
+  - Tests updated to import again (new first message, first-turn lines, `company`) but not run.
+  - Section 4 not done (not requested): barge-in after about 3 words, a non-interruptible greeting, background room tone.
+  - Still open: the agent's reply audio is still synthesised in parallel, which hit Munsit's 429 rate limit in the voice test.
+- **Change request: tab audio input** (`static/index.html` only; no model or Munsit calls).
+  - New "Audio source" toggle: Microphone (default on every load) or Captured tab.
+  - Captured tab uses `getDisplayMedia({video: true, audio: true})`, stops and removes the video track, and feeds only the audio track into the same worklet and WebSocket.
+  - If there is no audio track, the page shows an error telling you to re-tick "Also share tab audio". "Stop sharing" or a cancelled picker also shows an error.
+  - Microphone path: echoCancellation, noiseSuppression and autoGainControl are all false. This replaces the earlier virtual-cable-only rule.
+  - The silence cutoff is a slider (150–1500 ms, default 400), applied live and remembered in localStorage.
+  - Checked: JS syntax passes; every element id the script uses exists; the server restarted; GET / returns 200.
+- UI restyle: static/index.html CSS rewritten to the skillsui.app "Clean" style (design/clean-skill/), warm off-white #F3F1EB page instead of white, near-black accent, muted status colours. All ids and JS unchanged. JS syntax and ids checked, GET / 200. No model or Munsit calls.
